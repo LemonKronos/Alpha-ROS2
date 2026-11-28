@@ -160,6 +160,7 @@ class ToyTrainer:
             task=TaskType.HOVER,
             seed=9,
             spawn=spawn,
+            wind=(0.0, 0.0, 0.0),
             condition_index=0,
             repeat_index=0,
             episode_index=0
