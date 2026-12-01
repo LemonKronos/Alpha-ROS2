@@ -70,12 +70,9 @@ class Evaluator:
         # The checkpoint Trainer: loaded now, because its difficulty is needed for both evaluations
         self.checkpoint_evaluator = self._build_trainer("acrobatic_oa_evaluator")
 
-        self.checkpoint_evaluator.load_checkpoint(self.checkpoint_file)
         the_node.get_logger().warn(
-            f"Loaded {self.checkpoint_file} (trained for {self.checkpoint_evaluator.update_count} updates)"
+            f"Loaded {self.configuration.name} (trained for {self.checkpoint_evaluator.update_count} updates)"
         )
-
-        the_node.get_logger().warn(f"Evaluation difficulty (baseline and checkpoint): {self.difficulty}")
 
 
     def _build_trainer(self, log_file_name: str) -> Trainer:
@@ -92,7 +89,7 @@ class Evaluator:
             configuration=self.configuration,
             spatial_encoder=zero_cnn,
             dashboard_hook=None,
-            log_file_name="acrobatic_oa_evaluator",
+            log_file_name=log_file_name,
             configuration_path=CONFIGURATION_PATH,
             mode=RunMode.EVALUATE,
         )
@@ -106,7 +103,7 @@ class Evaluator:
             time.sleep(STARTUP_DELAY_SECONDS)
 
             checkpoint_results = self._run_evaluation(self.checkpoint_evaluator)
-            self._log_results(f"Checkpoint ({self.checkpoint_file.name})", checkpoint_results)
+            self._log_results(f"Checkpoint ({self.configuration.name})", checkpoint_results)
         except TrainingStopRequested:
             self.stop_event.set()
             self.the_node.get_logger().warn(f"{YELLOW} Stop requested, evaluation interrupted {RESET}")
@@ -119,8 +116,7 @@ class Evaluator:
 
     def _run_evaluation(self, trainer: Trainer) -> dict:
         # The number of episodes and the seed come from the TOML (evaluation_episodes, evaluation_seed)
-        # Always an explicit difficulty, and a fresh copy each time
-        return trainer.evaluate(difficulty=dict(self.difficulty))
+        return trainer.evaluate()
 
     def _log_results(self, title: str, results: dict) -> None:
         lines = [f"{GREEN} Evaluation finished: {title} {RESET}"]
