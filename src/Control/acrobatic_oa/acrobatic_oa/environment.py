@@ -338,7 +338,12 @@ class GzEnvironment:
         torque = (inertia @ angular_velocity) / Physics.STEP_SIZE
         self._require(self.world_handling.set_drone_wrench(*force, *torque), "apply the spawn wrench")
 
-        #: Difficulty handling
+        #: Wind condition
+        # self._require(self.world_handling.set_wind(*episode_config.wind), "set epsisode wind")
+        if episode_config.wind != (0.0, 0.0, 0.0):
+            raise RuntimeError("Wind have not be implemented yet")
+
+        #: More Difficulty handling
         #TODO later
 
         #! Step to get the first observation, the total time has to minus this first step.

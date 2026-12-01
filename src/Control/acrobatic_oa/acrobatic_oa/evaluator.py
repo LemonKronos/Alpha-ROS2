@@ -35,6 +35,7 @@ import torch
 
 from alpha_ai_core.configuration import load_configuration
 from alpha_ai_core.utils.factory import build_policy
+from alpha_ai_core.utils.run_resolver import RunMode
 from alpha_ai_core.models.spatial_cnn import ZeroSpatialEncoder
 from alpha_ai_core.training.curriculum import Curriculum
 from alpha_ai_core.training.trainer import Trainer
@@ -46,22 +47,7 @@ from acrobatic_oa.simulation_recovery import SimulationRecovery
 from python_utils.utils import *
 
 
-# The checkpoint to evaluate, for example best.pt. Environment variables are expanded. Mandatory:
-# a missing path or a missing file is an error.
-EVALUATION_CHECKPOINT_PATH: str = Path.Dynamic.ACROBATIC_OA_EVALUATION_CHECKPOINT().get()
-
-# Evaluate the untrained baseline before the checkpoint? Set to False to skip it.
-BASELINE_EVALUATION: bool = False
-
-# Optional override of the difficulty, for example {"spawn": 1.0}. The dimensions that are not listed keep the
-# value the checkpoint had reached. None means: no override, use the checkpoint's difficulty as it is.
-# Either way, the baseline and the checkpoint are evaluated at the same, explicit difficulty.
-EVALUATION_DIFFICULTY_OVERRIDE: dict[str, float] | None = None
-
-# The TOML the checkpoint was trained with (it must be compatible, the checkpoint is checked on loading)
 CONFIGURATION_PATH: str = Path.Dynamic.ACROBATIC_OA_AI_CONFIG().get()
-
-# Wall-clock seconds to let ROS discovery settle before the first reset (same as the trainers)
 STARTUP_DELAY_SECONDS = 1.0
 
 
@@ -70,9 +56,6 @@ class Evaluator:
         self.the_node = the_node
 
         self.stop_event = threading.Event()
-
-        # Fail before anything is built if the checkpoint is not usable
-        self.checkpoint_file = self._resolve_checkpoint_file()
 
         # Simulation side
         self.gz_environment = GzEnvironment(the_node)
@@ -85,35 +68,15 @@ class Evaluator:
         self.configuration = load_configuration(CONFIGURATION_PATH)
 
         # The checkpoint Trainer: loaded now, because its difficulty is needed for both evaluations
-        self.checkpoint_trainer = self._build_trainer("acrobatic_oa_evaluator_checkpoint")
-        the_node.get_logger().info(f"Evaluation device: {self.checkpoint_trainer.device}")
+        self.checkpoint_evaluator = self._build_trainer("acrobatic_oa_evaluator")
 
-        self.checkpoint_trainer.load_checkpoint(self.checkpoint_file)
+        self.checkpoint_evaluator.load_checkpoint(self.checkpoint_file)
         the_node.get_logger().warn(
-            f"Loaded {self.checkpoint_file} (trained for {self.checkpoint_trainer.update_count} updates)"
+            f"Loaded {self.checkpoint_file} (trained for {self.checkpoint_evaluator.update_count} updates)"
         )
 
-        # The one difficulty used for every evaluation (a copy: nothing can change it afterwards)
-        self.difficulty: dict[str, float] = dict(self.checkpoint_trainer.curriculum.difficulty)
-        if EVALUATION_DIFFICULTY_OVERRIDE is not None:
-            self.difficulty.update(EVALUATION_DIFFICULTY_OVERRIDE)
         the_node.get_logger().warn(f"Evaluation difficulty (baseline and checkpoint): {self.difficulty}")
 
-        # The baseline Trainer is never loaded: it keeps the untrained weights
-        self.baseline_trainer: Trainer | None = None
-        if BASELINE_EVALUATION:
-            self.baseline_trainer = self._build_trainer("acrobatic_oa_evaluator_baseline")
-        else:
-            the_node.get_logger().warn(f"{YELLOW} BASELINE_EVALUATION is False: the baseline is skipped {RESET}")
-
-    def _resolve_checkpoint_file(self) -> PythonPath:
-        if EVALUATION_CHECKPOINT_PATH is None:
-            raise ValueError("EVALUATION_CHECKPOINT_PATH is None: a checkpoint is required to evaluate")
-
-        checkpoint_file = PythonPath(os.path.expandvars(EVALUATION_CHECKPOINT_PATH))
-        if not checkpoint_file.is_file():
-            raise FileNotFoundError(f"Checkpoint to evaluate not found: {checkpoint_file}")
-        return checkpoint_file
 
     def _build_trainer(self, log_file_name: str) -> Trainer:
         # Same seed as training, so an untouched Trainer holds the policy a training run starts from
@@ -129,7 +92,10 @@ class Evaluator:
             configuration=self.configuration,
             spatial_encoder=zero_cnn,
             dashboard_hook=None,
-            log_file_name=log_file_name)
+            log_file_name="acrobatic_oa_evaluator",
+            configuration_path=CONFIGURATION_PATH,
+            mode=RunMode.EVALUATE,
+        )
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -139,14 +105,7 @@ class Evaluator:
         try:
             time.sleep(STARTUP_DELAY_SECONDS)
 
-            baseline_results = None
-            if self.baseline_trainer is not None:
-                self.the_node.get_logger().warn(f"{YELLOW} Evaluating the UNTRAINED baseline {RESET}")
-                baseline_results = self._run_evaluation(self.baseline_trainer)
-                self._log_results("Baseline (untrained)", baseline_results)
-
-            self.the_node.get_logger().warn(f"{YELLOW} Evaluating the checkpoint {RESET}")
-            checkpoint_results = self._run_evaluation(self.checkpoint_trainer)
+            checkpoint_results = self._run_evaluation(self.checkpoint_evaluator)
             self._log_results(f"Checkpoint ({self.checkpoint_file.name})", checkpoint_results)
         except TrainingStopRequested:
             self.stop_event.set()
@@ -156,9 +115,6 @@ class Evaluator:
             self.the_node.get_logger().fatal(f"{RED} Evaluator stopped:\n{traceback.format_exc()} {RESET}")
             self.the_node.request_shutdown_after_failure()
             return
-
-        if baseline_results is not None:
-            self._log_comparison(baseline_results, checkpoint_results)
         rclpy.try_shutdown()
 
     def _run_evaluation(self, trainer: Trainer) -> dict:
@@ -170,15 +126,4 @@ class Evaluator:
         lines = [f"{GREEN} Evaluation finished: {title} {RESET}"]
         for name, value in results.items():
             lines.append(f"    {name}: {value:.4f}" if isinstance(value, float) else f"    {name}: {value}")
-        self.the_node.get_logger().warn("\n".join(lines))
-
-    def _log_comparison(self, baseline: dict, checkpoint: dict) -> None:
-        def is_number(x) -> bool:
-            return isinstance(x, (int, float)) and not isinstance(x, bool)
-
-        lines = [f"{GREEN} Checkpoint vs baseline (same difficulty) {RESET}"]
-        for name, base_value in baseline.items():
-            value = checkpoint.get(name)
-            if is_number(base_value) and is_number(value):
-                lines.append(f"    {name}: {base_value:.4f} -> {value:.4f} ({value - base_value:+.4f})")
         self.the_node.get_logger().warn("\n".join(lines))

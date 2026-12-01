@@ -28,8 +28,6 @@ export RECORD_STORAGE_PATH="$HOME/MyCode/Project/Drone/AIBrain/datasets/acrobati
 export DRONE_MODEL_SDF_PATH="$HOME/MyCode/Project/Drone/Gazebo/models/alpha_minus_1/model.sdf"
 export SIMULATION_SCRIPTS_PATH="$HOME/MyCode/Project/Drone/ROS2/scripts"
 export ACROBATIC_OA_AI_CONFIG="$HOME/MyCode/Project/Drone/AI_Core/configs/current.toml"
-export ACROBATIC_OA_RESUME_CHECKPOINT="$HOME/MyCode/Project/Drone/AI_Core/checkpoints/last.pt"
-export ACROBATIC_OA_EVALUATION_CHECKPOINT="$HOME/MyCode/Project/Drone/AI_Core/checkpoints/last.pt"
 
 #: OTHERS
 export LOG_FILE_FORMAT='%Y-%m-%d_%H:%M:%S'

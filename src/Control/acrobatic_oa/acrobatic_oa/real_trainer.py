@@ -27,6 +27,7 @@ import torch
 
 from alpha_ai_core.configuration import load_configuration
 from alpha_ai_core.utils.factory import build_policy
+from alpha_ai_core.utils.run_resolver import RunMode
 from alpha_ai_core.models.spatial_cnn import ZeroSpatialEncoder
 from alpha_ai_core.training.curriculum import Curriculum
 from alpha_ai_core.training.trainer import Trainer
@@ -39,7 +40,7 @@ from acrobatic_oa.simulation_recovery import SimulationRecovery
 from python_utils.utils import *
 
 
-#: Wall-clock seconds to let ROS discovery settle before the first reset (same as ToyTrainer)
+CONFIGURATION_PATH: str = Path.Dynamic.ACROBATIC_OA_AI_CONFIG().get()
 STARTUP_DELAY_SECONDS = 1.0
 
 
@@ -50,10 +51,6 @@ class RealTrainer:
         self.stop_event = threading.Event()
         self.analyzer = TimeAnalyzer(the_node)
 
-        #: Parameters
-        configuration_path: str = Path.Dynamic.ACROBATIC_OA_AI_CONFIG().get()
-        resume_checkpoint_path: str = Path.Dynamic.ACROBATIC_OA_RESUME_CHECKPOINT().get()
-
         #: Simulation side
         self.gz_environment = GzEnvironment(the_node)
         self.simulation_recovery = SimulationRecovery(the_node, self.gz_environment.world_handling)
@@ -62,7 +59,7 @@ class RealTrainer:
         )
 
         #: Learning side. A strict configuration error stops here, before any simulation step.
-        self.configuration = load_configuration(configuration_path)
+        self.configuration = load_configuration(CONFIGURATION_PATH)
 
         #: Seed BEFORE creating the policy, so the network initialization is repeatable
         torch.manual_seed(self.configuration.trainer.seed)
@@ -77,16 +74,10 @@ class RealTrainer:
             configuration=self.configuration,
             spatial_encoder=zero_cnn,
             dashboard_hook=DashboardHook(),
-            log_file_name="acrobatic_oa_trainer")
-
-        the_node.get_logger().info(f"Training device: {self.trainer.device}")
-
-        checkpoint_file = PythonPath(os.path.expandvars(resume_checkpoint_path))
-        if checkpoint_file.is_file():
-            self.trainer.load_checkpoint(checkpoint_file)
-            the_node.get_logger().warn(
-                f"Resumed from {checkpoint_file} at update {self.trainer.update_count}"
-            )
+            log_file_name="acrobatic_oa_trainer",
+            configuration_path=CONFIGURATION_PATH,
+            mode=RunMode.TRAIN,
+        )
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -108,16 +99,10 @@ class RealTrainer:
         time.sleep(STARTUP_DELAY_SECONDS)
 
         update_count_at_start = self.trainer.update_count
-        remaining_updates = self.configuration.trainer.total_updates - update_count_at_start
-        if remaining_updates <= 0:
-            self.the_node.get_logger().warn(
-                f"{RED} The checkpoint already has {update_count_at_start} updates, nothing left to train {RESET}"
-            )
-            return
 
         try:
             #: One call. Simulation problems are handled below this line (see the module docstring).
-            self.trainer.train(total_updates=remaining_updates)
+            self.trainer.train()
         except TrainingStopRequested:
             self.stop_event.set()
             self.the_node.get_logger().warn(f"{YELLOW} Stop requested, training interrupted {RESET}")

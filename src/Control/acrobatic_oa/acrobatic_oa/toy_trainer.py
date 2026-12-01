@@ -24,9 +24,10 @@ from alpha_ai_core.interface import (
 from python_utils.utils import *
 
 
-MAX_LINEAR_SPEED = 20.0   # m/s, total speed
+MAX_LINEAR_SPEED = 10.0   # m/s, total speed
 MAX_ANGULAR_SPEED = 6.0  # rad/s, total rate
 MAX_TILT_ANGLE = 1.57    # rad, angle between body z-axis and world z-axis
+MAX_WIND = 10.0
 
 def random_vector(rng: np.random.Generator, max_norm: float) -> np.ndarray:
     """Random direction, magnitude uniform in [0, max_norm]. Total norm never exceeds max_norm."""
@@ -160,7 +161,7 @@ class ToyTrainer:
             task=TaskType.HOVER,
             seed=9,
             spawn=spawn,
-            wind=(0.0, 0.0, 0.0),
+            wind=random_vector(rng, MAX_WIND),
             condition_index=0,
             repeat_index=0,
             episode_index=0
