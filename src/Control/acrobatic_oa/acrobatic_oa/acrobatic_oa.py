@@ -116,8 +116,12 @@ class AcrobaticOANode(Node):
         msg = NormalizedMotorsServos()
         msg.header.stamp = self.get_clock().now().to_msg()
 
-        msg.motors_control = action[:4].astype(np.float32)
-        msg.servos_control = action[4:].astype(np.float32)
+        motors = (action[:4] + 1.0) / 2.0
+        servos = action[4:].copy()
+        servos[-2:] = (servos[-2:] + 1.0) / 2.0
+
+        msg.motors_control = motors.astype(np.float32)
+        msg.servos_control = servos.astype(np.float32)
 
         self.PUB_acrobatic.publish(msg)
 

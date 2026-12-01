@@ -27,7 +27,7 @@ from python_utils.utils import *
 MAX_LINEAR_SPEED = 10.0   # m/s, total speed
 MAX_ANGULAR_SPEED = 6.0  # rad/s, total rate
 MAX_TILT_ANGLE = 1.57    # rad, angle between body z-axis and world z-axis
-MAX_WIND = 10.0
+MAX_WIND = 0.0
 
 def random_vector(rng: np.random.Generator, max_norm: float) -> np.ndarray:
     """Random direction, magnitude uniform in [0, max_norm]. Total norm never exceeds max_norm."""
@@ -177,7 +177,7 @@ class ToyTrainer:
         # 2. Step loop with timing (30 steps)
         counter = 0.0
         flip = -1
-        for _ in range(0, 50):
+        for _ in range(0, 100):
             if self._is_stop_requested():
                 return
             
@@ -188,7 +188,8 @@ class ToyTrainer:
                 flip = 1
 
             counter += 0.1 * flip
-            dummy_actions = np.array([counter, counter, counter, counter, counter, counter, -counter, -counter])
+            # dummy_actions = np.array([counter, counter, counter, counter, counter, counter, -counter, -counter])
+            dummy_actions = np.array([0.060402685, 0.040268456, 0.060402685, 0.040268456, 0.0, 0.0, -1.0, -1.0]) # Hover bias
 
             self.step_result = self.gz_environment.step(Action(values=dummy_actions))
             self.the_node.get_logger().info(format_step_result(self.step_result))
