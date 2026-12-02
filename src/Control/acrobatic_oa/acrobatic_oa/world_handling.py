@@ -28,7 +28,8 @@ from ros_gz_interfaces.srv import (
 from geometry_msgs.msg import (
     Point,
     Quaternion,
-    Pose
+    Pose,
+    Vector3
 )
 
 from python_utils.utils import *
@@ -76,6 +77,12 @@ class WorldHandling:
         self.PUB_world_wrench = self.the_node.create_publisher(
             EntityWrench,
             Topic.WORLD_WRENCH,
+            2
+        )
+
+        self.PUB_world_wind = self.the_node.create_publisher(
+            Vector3,
+            Topic.WORLD_WIND,
             2
         )
 
@@ -299,16 +306,19 @@ class WorldHandling:
         return True
 
     def set_wind(self, x: float, y: float, z: float) -> bool:
-        cmd = [
-            "gz", "topic",
-            "-t",
-            f"/world/{WORLD_NAME}/wind",
-            "-m", "gz.msgs.Wind",
-            "-p",
-            f"enable_wind: true, linear_velocity: {{x: {x}, y: {y}, z: {z}}}"
-        ]
+        if self.PUB_world_wind.get_subscription_count() == 0:
+            return False
 
-        return subprocess.run(cmd, check=False).returncode == 0
+        msg = Vector3()
+
+        msg.x = x
+        msg.y = y
+        msg.z = z
+
+        #! this msg have no stamp WE SEEM TO MUST HAVE STAMP
+
+        self.PUB_world_wind.publish(msg)
+        return True
 
     def spawn_entity_from_sdf(self, name: str, sdf: str, pose: Pose) -> bool:
         req = SpawnEntity.Request()

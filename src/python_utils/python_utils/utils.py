@@ -191,10 +191,9 @@ class Topic:
 
     WORLD_STATS = "/world/stats"
     WORLD_WRENCH = "/world/wrench"
+    WORLD_WIND = "/world/wind"
 
     DRONE_ODOMETRY = "/drone/odometry"
-
-    WORLD_WIND = f"/world/{Name.Dynamic.WORLD().get()}/wind"
     
     class PX4:
         VEHICLE_COMMAND = "/fmu/in/vehicle_command"

@@ -41,6 +41,7 @@ def generate_launch_description():
         #_ world handling 
         {"gz_topic": f"/world/{world_name}/stats", "gz_type": "gz.msgs.WorldStatistics", "ros_topic": "/world/stats", "ros_type": "ros_gz_interfaces/msg/WorldStatistics"},
         {"gz_topic": f"/world/{world_name}/wrench", "gz_type": "gz.msgs.EntityWrench", "ros_topic": "/world/wrench", "ros_type": "ros_gz_interfaces/msg/EntityWrench", "direction": "]"},
+        {"gz_topic": f"/world/{world_name}/wind", "gz_type": "gz.msgs.Vector3d", "ros_topic": "/world/wind", "ros_type": "geometry_msgs/msg/Vector3", "direction": "]"},
 
         #_ px4 emulator 
         {"gz_topic": f"/{drone_id}/command/motor_speed", "gz_type": "gz.msgs.Actuators", "ros_topic": "/drone/motors", "ros_type": "actuator_msgs/msg/Actuators", "direction": "]"},

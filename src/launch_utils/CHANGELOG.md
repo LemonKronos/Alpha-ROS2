@@ -17,3 +17,4 @@ Delete old and unuse files, make new changes for DA1.
 ## Version 0.1.2
 Training relate file
 - Added `acrobatic_....py` for AI training and testing.
+- Added wind bridge.
