@@ -315,7 +315,7 @@ class WorldHandling:
         msg.y = y
         msg.z = z
 
-        #! this msg have no stamp WE SEEM TO MUST HAVE STAMP
+        # this msg have no stamp
 
         self.PUB_world_wind.publish(msg)
         return True

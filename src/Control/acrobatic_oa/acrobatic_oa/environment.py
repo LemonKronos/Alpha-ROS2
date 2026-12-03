@@ -340,8 +340,6 @@ class GzEnvironment:
 
         #: Wind condition
         self._require(self.world_handling.set_wind(*episode_config.wind), "set epsisode wind")
-        # if tuple(episode_config.wind) != (0.0, 0.0, 0.0):
-        #     raise RuntimeError("Wind have not be implemented yet")
 
         #: More Difficulty handling
         #TODO later
