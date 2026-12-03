@@ -22,6 +22,7 @@ from python_utils.utils import *
 SCRIPT_RESTART_GAZEBO = "restartGazebo.sh"
 SCRIPT_RESTART_PIPELINE = "restartPipeline.sh"
 SCRIPT_LOG_FOLDER = "/home/mr_lemon/.ros/log/latest"
+INSTANCE_SUFFIX = os.environ.get("INSTANCE_SUFFIX", "")
 
 RESTART_GAZEBO_TIMEOUT_SECONDS = 120.0
 RESTART_PIPELINE_TIMEOUT_SECONDS = 120.0
@@ -121,7 +122,7 @@ class SimulationRecovery:
         return self._run_script(self.restart_pipeline_script, RESTART_PIPELINE_TIMEOUT_SECONDS)
 
     def _run_script(self, script_path: str, timeout_seconds: float) -> bool:
-        log_path = os.path.join(SCRIPT_LOG_FOLDER, f"{os.path.basename(script_path)}.log")
+        log_path = os.path.join(SCRIPT_LOG_FOLDER, f"{os.path.basename(script_path)}{INSTANCE_SUFFIX}.log")
         try:
             with open(log_path, "w") as log_file:
                 completed_process = subprocess.run(

@@ -12,7 +12,7 @@ fi
 export SETUP_ROS2="$HOME/MyCode/Project/Drone/ROS2/scripts/setupROS2Terminal.sh"
 
 #_ GAZEBO SERVER
-GAZEBO_LOG="$HOME/.ros/log/gazebo_$(date +%Y-%m-%d_%H:%M:%S).log"
+GAZEBO_LOG="$HOME/.ros/log/gazebo${INSTANCE_SUFFIX}_$(date +%Y-%m-%d_%H:%M:%S).log"
 start_gazebo() {
   (
     cd "$HOME/MyCode/Project/Drone/Gazebo" || exit 1
@@ -20,7 +20,7 @@ start_gazebo() {
       --world "$WORLD_NAME" --headless
   ) >$GAZEBO_LOG 2>&1 &
 
-  echo $! >> /tmp/sim_pids.txt
+  echo $! >> "$SIM_PID_FILE"
   printf "\033[92m[GZ SERVER] Running...\033[0m\n"
 }
 
@@ -49,8 +49,8 @@ start_micro_xrce_agent() {
     cd ~/MyCode/Project/Drone/Micro-XRCE-DDS-Agent
     export PATH=$PATH:$HOME/MyCode/Project/Drone/Micro-XRCE-DDS-Agent/build
     
-    MicroXRCEAgent udp4 -p 8888 > /tmp/micro_xrce_agent.log 2>&1
-  ' & echo $! >> /tmp/sim_pids.txt &&
+    MicroXRCEAgent udp4 -p "$XRCE_PORT" > "/tmp/micro_xrce_agent${INSTANCE_SUFFIX}.log" 2>&1
+  ' & echo $! >> "$SIM_PID_FILE" &&
   printf "\033[92m[MicroXRCEAgent] Running ...\033[0m\n"
 }
 
@@ -79,7 +79,7 @@ PX4_GZ_MODEL_POSE="$MODEL_POSE" \\
 make px4_sitl "gz_$DRONE_NAME"
 exec zsh
 EOF
-)" & echo $! >> /tmp/sim_pids.txt &&
+)" & echo $! >> "$SIM_PID_FILE" &&
   printf "\033[92m[PX4] Starting with Gazebo time sync in standalone mode...\033[0m\n"
 }
 
@@ -87,7 +87,7 @@ EOF
 start_qgroundcontrol() {
   zsh -c '
     QGroundControl-x86_64.AppImage > /dev/null 2>&1
-  ' & echo $! >> /tmp/sim_pids.txt &&
+  ' & echo $! >> "$SIM_PID_FILE" &&
   printf "\033[92m[QGroundControl] running...\033[0m\n"
 }
 
@@ -99,15 +99,15 @@ start_web_control() {
 
 #_ ROS2 TERMINAL
 start_ros2_terminal() {
-  kitty zsh -c '
+    kitty --title "ROS2${INSTANCE_SUFFIX}" zsh -c '
     source "$SETUP_ROS2"
     exec zsh
-  ' & echo $! >> /tmp/sim_pids.txt &&
+  ' & echo $! >> "$SIM_PID_FILE" &&
   printf "\033[92m[ROS2 Terminal] running...\033[0m\n"
 }
 
 #_ ROS GZ BRIDGE
-BRIDGE_LOG="$HOME/.ros/log/ros_gz_bridge_$(date +%Y-%m-%d_%H:%M:%S).log"
+BRIDGE_LOG="$HOME/.ros/log/ros_gz_bridge${INSTANCE_SUFFIX}_$(date +%Y-%m-%d_%H:%M:%S).log"
 start_gz_ros_bridge() {
   zsh -c '
     source "$SETUP_ROS2"
@@ -117,7 +117,7 @@ start_gz_ros_bridge() {
 
     ros2 launch launch_utils ros_gz_bridge_launch.py
   ' >$BRIDGE_LOG 2>&1 &
-  echo $! >> /tmp/sim_pids.txt
+  echo $! >> "$SIM_PID_FILE"
   printf "\033[92m[GZ_ROS_BRIDGE] Running...\033[0m\n"
 }
 
@@ -128,29 +128,41 @@ start_rviz2() {
     rNvidia rviz2
     exec zsh
   ' >/dev/null 2>&1 &
-  echo $! >> /tmp/sim_pids.txt &&
+  echo $! >> "$SIM_PID_FILE" &&
   printf "\033[92m[Rviz2] running...\033[0m\n"
 }
 
 #_ MAIN FUNCTION
 main() {
+  if instance_is_running "$SIM_INSTANCE_ID"; then
+    echo "[START SIM] Instance $SIM_INSTANCE_ID is already running"
+    exit 1
+  fi
+
+  pin_current_process "$(cpu_list_for_instance "$SIM_INSTANCE_ID")"
+  
   # Clear previous PIDs just in case
-  > /tmp/sim_pids.txt
+  > "$SIM_PID_FILE"
 
   start_gazebo
-  start_micro_xrce_agent
+  # start_micro_xrce_agent
   # start_px4_sitl
   # start_qgroundcontrol
   start_ros2_terminal
   start_gz_ros_bridge
   
-  start_gazebo_gui
+  #: GUI only for a single instance, or when START_GUI=1
+  default_gui=0
+  [[ "$SIM_INSTANCE_ID" == "0" ]] && default_gui=1
+  if [[ "${START_GUI:-$default_gui}" == "1" ]]; then
+    start_gazebo_gui
+  fi
   # start_rviz2
 
   # start_web_control
 
   sleep 1
-  echo "Run $DRONE_NAME with world $WORLD_NAME" | cowsay -f duck | lolcat
+  echo "Run $DRONE_NAME with world $WORLD_NAME (instance $SIM_INSTANCE_ID, ROS domain $ROS_DOMAIN_ID)" | cowsay -f duck | lolcat
 }
 
 #_ Run the script (only when executed, not when sourced by restartGazebo.sh)

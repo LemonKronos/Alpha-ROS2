@@ -5,10 +5,10 @@
 GLOBAL_ENV="$HOME/MyCode/Project/Drone/ROS2/scripts/global.sh"
 [ -f "$GLOBAL_ENV" ] && source "$GLOBAL_ENV"
 export SETUP_ROS2="$HOME/MyCode/Project/Drone/ROS2/scripts/setupROS2Terminal.sh"
-export KILL_LIST="/tmp/sim_pids.txt"
+export KILL_LIST="$SIM_PID_FILE"
 
 LAUNCH_PATTERN="ros2 launch launch_utils acrobatic_training.py"
-LAUNCH_LOG="/tmp/acrobatic_training_launch.log"
+LAUNCH_LOG="$SIM_LAUNCH_LOG"
 REQUIRED_NODES=(finalize_control fuse_perception contact_parser gz_ground_truth px4_emulator)
 PIPELINE_PROCESS_PATTERN="static_transform_publisher|component_container_mt|lib/(finalize_control|fuse_perception|contact_parser|gz_ground_truth|px4_emulator)/"
 STOP_TIMEOUT_SECONDS=15
@@ -64,27 +64,28 @@ stop_processes() {
 
 #_MAIN 
 #: Do not reset if stop have been called
-if ! pgrep -x MicroXRCEAgent > /dev/null; then
+if ! instance_is_running "$SIM_INSTANCE_ID"; then
   exit 1
+fi
 
 #: Read the old launch's process list BEFORE the log is overwritten
 echo "[RESTART PIPELINE] Stopping the launch file..."
 old_process_ids=$(read_launch_log_process_ids)
 
 #: SIGINT the launch (like Ctrl-C) so it shuts its nodes down cleanly
-old_launch_process_ids=$(pgrep -f "$LAUNCH_PATTERN")
+old_launch_process_ids=$(instance_pids -f "$LAUNCH_PATTERN")
 for launch_process_id in $old_launch_process_ids; do
   kill -INT "$launch_process_id"
 done
 
 for ((second = 0; second < STOP_TIMEOUT_SECONDS; second++)); do
-  pgrep -f "$LAUNCH_PATTERN" >/dev/null || break
+  instance_has -f "$LAUNCH_PATTERN" || break
   sleep 1
 done
 
-if pgrep -f "$LAUNCH_PATTERN" >/dev/null; then
+if instance_has -f "$LAUNCH_PATTERN"; then
   echo "[RESTART PIPELINE] Launch did not stop in ${STOP_TIMEOUT_SECONDS}s, killing it"
-  kill -KILL $(pgrep -f "$LAUNCH_PATTERN")
+  instance_signal -KILL -f "$LAUNCH_PATTERN"
 fi
 
 #: Clean up whatever survived of the old nodes: first the PIDs from the log, then a name sweep as a safety net
@@ -93,7 +94,7 @@ for process_id in $old_process_ids; do
   is_pipeline_process "$process_id" && survivor_process_ids="$survivor_process_ids $process_id"
 done
 stop_processes "$survivor_process_ids"
-pkill -KILL -f "$PIPELINE_PROCESS_PATTERN"
+instance_signal -KILL -f "$PIPELINE_PROCESS_PATTERN"
 
 #: Wait until the old nodes are gone from the ROS graph
 for ((second = 0; second < GONE_TIMEOUT_SECONDS; second++)); do

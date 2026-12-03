@@ -5,25 +5,25 @@
 SCRIPT_FOLDER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_FOLDER/startSimulation.sh"   # defines start_gazebo, main is not run when sourced
 
-SERVER_PATTERN='gz sim -r .* -s$'
+SERVER_PATTERN="$GAZEBO_SERVER_PATTERN"
 STOP_TIMEOUT_SECONDS=10
 OLD_CLOCK_TIMEOUT_SECONDS=15
 NEW_CLOCK_TIMEOUT_SECONDS=60
 
-#: Do not reset if stop have been called
-if ! pgrep -x MicroXRCEAgent > /dev/null; then
+#: Do not reset if stop has been called
+if ! instance_is_running "$SIM_INSTANCE_ID"; then
   exit 1
+fi
 
 #: Stop the old server: SIGINT first, SIGKILL if it hangs
-echo "[RESTART GZ] Stopping the Gazebo server..."
-pkill -INT -f "$SERVER_PATTERN"
+instance_signal -INT -f "$SERVER_PATTERN"
 for ((second = 0; second < STOP_TIMEOUT_SECONDS; second++)); do
-  pgrep -f "$SERVER_PATTERN" >/dev/null || break
+  instance_has -f "$SERVER_PATTERN" || break
   sleep 1
 done
-if pgrep -f "$SERVER_PATTERN" >/dev/null; then
+if instance_has -f "$SERVER_PATTERN"; then
   echo "[RESTART GZ] Server did not stop, killing it"
-  pkill -KILL -f "$SERVER_PATTERN"
+  instance_signal -KILL -f "$SERVER_PATTERN"
   sleep 1
 fi
 
@@ -37,7 +37,7 @@ done
 start_gazebo
 for ((second = 0; second < NEW_CLOCK_TIMEOUT_SECONDS; second++)); do
   if gz topic -l 2>/dev/null | grep -q "/clock"; then
-    pgrep -f "$SERVER_PATTERN" >> /tmp/sim_pids.txt
+    instance_pids -f "$SERVER_PATTERN" >> "$SIM_PID_FILE"
     echo "[RESTART GZ] Gazebo is back"
     exit 0
   fi
