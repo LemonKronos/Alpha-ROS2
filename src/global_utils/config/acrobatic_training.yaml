@@ -1,4 +1,4 @@
 /**:
   ros__parameters:
     acrobatic_training: true
-    training_mode: "real_training"
+    training_mode: "parallel_worker"

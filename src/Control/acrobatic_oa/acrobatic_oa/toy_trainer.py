@@ -27,7 +27,7 @@ from python_utils.utils import *
 MAX_LINEAR_SPEED = 10.0   # m/s, total speed
 MAX_ANGULAR_SPEED = 6.0  # rad/s, total rate
 MAX_TILT_ANGLE = 1.57    # rad, angle between body z-axis and world z-axis
-MAX_WIND = 10.0
+MAX_WIND = 5.0
 
 def random_vector(rng: np.random.Generator, max_norm: float) -> np.ndarray:
     """Random direction, magnitude uniform in [0, max_norm]. Total norm never exceeds max_norm."""

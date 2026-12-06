@@ -108,6 +108,10 @@ cpu_list_for_instance() {
         echo "$SIM_CPU_LIST"
         return 0
     fi
+
+    #: Unpinned by default
+    [[ "${PIN_CPUS:-0}" == "1" ]] || return 0
+
     if [[ "$instance_id" == "0" ]]; then
         return 0
     fi

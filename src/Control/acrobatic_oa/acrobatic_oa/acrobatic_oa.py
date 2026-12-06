@@ -19,6 +19,7 @@ from alpha_msgs.msg import ControlInterface, FusePerception, NormalizedMotorsSer
 from acrobatic_oa.toy_trainer import ToyTrainer
 from acrobatic_oa.real_trainer import RealTrainer
 from acrobatic_oa.evaluator import Evaluator
+from acrobatic_oa.parallel_worker import ParallelWorker
 from alpha_ai_core.interface import FloatArray
 
 
@@ -59,6 +60,9 @@ class AcrobaticOANode(Node):
                 case "evaluate":
                     self.trainer = Evaluator(self)
                     self.get_logger().warn(f"{YELLOW} Evaluator, grading model... {RESET}")
+                case "parallel_worker":
+                    self.trainer = ParallelWorker(self)
+                    self.get_logger().warn(f"{GREEN} ParallelWorker, serving a learner... {RESET}")
 
             self.training_thread = threading.Thread(target=self.trainer.training_loop, daemon=True)
             self.training_thread.start()
