@@ -187,3 +187,6 @@ export LOG_FILE_FORMAT='%Y-%m-%d_%H:%M:%S'
 #: Gazebo process patterns (the launcher adds options such as "-v 3", so don't pin the position of -r)
 export GAZEBO_SERVER_PATTERN='gz sim .* -s$'
 export GAZEBO_CLIENT_PATTERN='gz sim -g$'
+
+export LAUNCH_FILE_PATTERN='ros2 launch launch_utils'
+export NODE_PROCESS_PATTERN='ros-args|static_transform_publisher'

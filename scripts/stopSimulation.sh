@@ -13,6 +13,21 @@ stop_one_instance() {
 
   echo "[STOP SIM] Stopping instance $instance_id (partition $GZ_PARTITION, ROS domain $ROS_DOMAIN_ID)..."
 
+  #_ 0. ROS launches (SIGINT, like Ctrl-C), then whatever nodes they left behind
+  instance_signal -INT -f "$LAUNCH_FILE_PATTERN"
+  for ((second = 0; second < 15; second++)); do
+    instance_has -f "$LAUNCH_FILE_PATTERN" || break
+    sleep 1
+  done
+  instance_signal -KILL -f "$LAUNCH_FILE_PATTERN"
+
+  instance_signal -INT -f "$NODE_PROCESS_PATTERN"
+  for ((second = 0; second < 5; second++)); do
+    instance_has -f "$NODE_PROCESS_PATTERN" || break
+    sleep 1
+  done
+  instance_signal -KILL -f "$NODE_PROCESS_PATTERN"
+
   #_ 1. Kill PIDs stored in the PID file
   while read -r process_id; do
     # Safety: don't kill this script or its parent shell
