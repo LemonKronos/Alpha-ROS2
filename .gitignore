@@ -4,7 +4,7 @@ build/
 install/
 log/
 others/
-pyvenv/*
+pyvenv/
 **/__pycache__/
 **/*.bak
 COLCON_IGNORE
