@@ -223,7 +223,7 @@ class WorldHandling:
 
     def reset_all(self, seed: int) -> bool:
         req = ControlWorld.Request()
-        req.world_control.seed = int(seed)
+        # req.world_control.seed = int(seed) #! Gazebo only allow set seed when launch
         req.world_control.reset.all = True
         req.world_control.pause = True
         res = self._blocking_service_call(self.SRV_control_world, req, "reset")
