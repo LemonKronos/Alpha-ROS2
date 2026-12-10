@@ -51,15 +51,15 @@ class RealTrainer:
         self.stop_event = threading.Event()
         self.analyzer = TimeAnalyzer(the_node)
 
+        #: Learning side first. A strict configuration error stops here, before any simulation step.
+        self.configuration = load_configuration(CONFIGURATION_PATH)
+
         #: Simulation side
-        self.gz_environment = GzEnvironment(the_node)
+        self.gz_environment = GzEnvironment(the_node, self.configuration.policy_network.initial_action)
         self.simulation_recovery = SimulationRecovery(the_node, self.gz_environment.world_handling)
         self.environment = RecoveringEnvironment(
             the_node, self.gz_environment, self.simulation_recovery, self.stop_event, self.analyzer
         )
-
-        #: Learning side. A strict configuration error stops here, before any simulation step.
-        self.configuration = load_configuration(CONFIGURATION_PATH)
 
         #: Seed BEFORE creating the policy, so the network initialization is repeatable
         torch.manual_seed(self.configuration.trainer.seed)
@@ -88,7 +88,7 @@ class RealTrainer:
             self._run_training()
         except Exception:
             self.the_node.get_logger().fatal(f"{RED} Real trainer stopped:\n{traceback.format_exc()} {RESET}")
-            self.the_node.request_shutdown_after_failure()
+            self.the_node.request_shutdown_after_failure() # pyright: ignore[reportAttributeAccessIssue]
             return
 
         if not self.stop_event.is_set():

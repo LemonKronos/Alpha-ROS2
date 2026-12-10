@@ -1,22 +1,21 @@
-# Combine all necessary date for intermediate node
-# Include Odometry, Contact, Lidar down
+# Internal Odometry in ROS2 frame ENU and FLU
 
 std_msgs/Header header
 
-# Frame
-uint8 POSE_FRAME_UNKNOWN = 0
-uint8 POSE_FRAME_ENU     = 1
-uint8 POSE_FRAME_FLU     = 2
-uint8 frame
-
-# Position
-float32[3] position
+# Position ENU
+float32[3] position_enu
 
 # Quaternion wxyz, directly from PX4 standard, same with Eigen
-float32[4] q
+float32[4] quaternion_wxyz
 
-# Velocity
-float32[3] velocity
+# Linear velocity ENU
+float32[3] velocity_enu
 
-# Angular velocity in body frame
-float32[3] angular_velocity
+# Linear velocity FLU
+float32[3] velocity_flu
+
+# Angular velocity ENU
+float32[3] sweep_enu
+
+# Angular velocity FLU
+float32[3] sweep_flu

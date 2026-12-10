@@ -103,6 +103,19 @@ namespace frame_utils {
     inline std::array<float, 3> frameFLUtoENU(const std::array<float, 3> body, const float yaw_world) {
         return frameFLUtoENU(body[0], body[1], body[2], yaw_world);
     }
+    inline std::array<float, 3> frameFLUtoENU(float forward, float left, float up, Eigen::Quaternionf quat) {
+        Eigen::Vector3f body(forward, left, up);
+        Eigen::Vector3f world = quat * body;
+        return {world.x(), world.y(), world.z()};
+    }
+
+    // Return std::array<float, 3> Forward, Left, Up
+    inline std::array<float, 3> frameENUtoFLU(float east, float north, float up, Eigen::Quaternionf quat) {
+        Eigen::Vector3f world(east, north, up);
+        Eigen::Vector3f body = quat.conjugate() * world;
+
+        return {body.x(), body.y(), body.z()};
+    }
 
     // From PX4 NED frame to ROS2 ENU frame
     inline std::array<float, 3> frameNEDtoENU(const std::array<float, 3>& pos) {

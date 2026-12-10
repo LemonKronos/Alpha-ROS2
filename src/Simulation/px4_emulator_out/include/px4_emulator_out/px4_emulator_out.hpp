@@ -19,10 +19,10 @@
 #define TIME_ANALYSE (ALLOW_DEBUG & 0)
 #define FLOW (ALLOW_DEBUG & 0)
 
-class Px4EmulatorNode : public rclcpp::Node {
+class PX4EmulatorOutNode : public rclcpp::Node {
 public:
-    Px4EmulatorNode();
-    ~Px4EmulatorNode();
+    PX4EmulatorOutNode();
+    ~PX4EmulatorOutNode();
 
 private:
     //: Subscriber

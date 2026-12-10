@@ -1,4 +1,4 @@
-#include "px4_emulator/px4_emulator.hpp"
+#include "px4_emulator_out/px4_emulator_out.hpp"
 
 using std::placeholders::_1;
 
@@ -9,20 +9,20 @@ using px4_msgs::msg::ActuatorServos;
 using actuator_msgs::msg::Actuators;
 using std_msgs::msg::Float64;
 
-Px4EmulatorNode::Px4EmulatorNode() : rclcpp::Node("px4_emulator") {
+PX4EmulatorOutNode::PX4EmulatorOutNode() : rclcpp::Node("px4_emulator_out") {
     Global::setup_for_simulation(this);
 
     //: Create Subscriber 
     this->SUB_actuator_motors = this->create_subscription<ActuatorMotors>(
         Topic::Px4::ACTUATOR_MOTORS,
         rclcpp::SystemDefaultsQoS(),
-        std::bind(&Px4EmulatorNode::ActuatorMotorsCallback, this, _1)
+        std::bind(&PX4EmulatorOutNode::ActuatorMotorsCallback, this, _1)
     );
 
     this->SUB_actuator_servos = this->create_subscription<ActuatorServos>(
         Topic::Px4::ACTUATOR_SERVOS,
         rclcpp::SystemDefaultsQoS(),
-        std::bind(&Px4EmulatorNode::ActuatorServosCallback, this, _1)
+        std::bind(&PX4EmulatorOutNode::ActuatorServosCallback, this, _1)
     );
 
     //: Create Publisher 
@@ -59,15 +59,15 @@ Px4EmulatorNode::Px4EmulatorNode() : rclcpp::Node("px4_emulator") {
     //: Create timer
     this->TIME_response_loop = this->create_timer(
         std::chrono::nanoseconds(Clock::LOOP_CYCLE_SLOW_NANOSEC),
-        std::bind(&Px4EmulatorNode::VehicleCommandCallback, this)
+        std::bind(&PX4EmulatorOutNode::VehicleCommandCallback, this)
     );
 }
 
-Px4EmulatorNode::~Px4EmulatorNode() {
+PX4EmulatorOutNode::~PX4EmulatorOutNode() {
 
 }
 
-void Px4EmulatorNode::VehicleCommandCallback() {
+void PX4EmulatorOutNode::VehicleCommandCallback() {
     auto msg = VehicleStatus();
     msg.arming_state = VehicleStatus::ARMING_STATE_ARMED;
     msg.nav_state = VehicleStatus::NAVIGATION_STATE_OFFBOARD;
@@ -76,7 +76,7 @@ void Px4EmulatorNode::VehicleCommandCallback() {
     PUB_vehicle_status->publish(msg);
 }
 
-void Px4EmulatorNode::ActuatorMotorsCallback(const ActuatorMotors::SharedPtr msg) {
+void PX4EmulatorOutNode::ActuatorMotorsCallback(const ActuatorMotors::SharedPtr msg) {
     auto motors_msg = Actuators();
     motors_msg.header.stamp.sec = msg->timestamp / 1'000'000ll;
     motors_msg.header.stamp.nanosec = (msg->timestamp % 1'000'000ll) * 1'000ll;
@@ -105,7 +105,7 @@ void Px4EmulatorNode::ActuatorMotorsCallback(const ActuatorMotors::SharedPtr msg
     #endif
 }
 
-void Px4EmulatorNode::ActuatorServosCallback(const ActuatorServos::SharedPtr msg) {
+void PX4EmulatorOutNode::ActuatorServosCallback(const ActuatorServos::SharedPtr msg) {
     auto denorm_elevon = [](float e) -> double {
         if(!std::isfinite(e)) return 0.0;
         if(e > 1.0f) return Drone::ELEVON_MAX;

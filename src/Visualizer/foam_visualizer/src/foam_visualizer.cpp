@@ -156,9 +156,9 @@ void FoamVisualizerNode::perceptionCallback(const alpha_msgs::msg::FusePerceptio
     };
 
     Eigen::Vector3f world_vel(
-        norm(msg->velocity[0], Drone::SPEED_MAX_FORWARD),
-        norm(msg->velocity[1], Drone::SPEED_MAX_STRAFE),
-        norm(msg->velocity[2], Drone::SPEED_MAX_UP)
+        norm(msg->velocity_enu[0], Drone::SPEED_MAX_FORWARD),
+        norm(msg->velocity_enu[1], Drone::SPEED_MAX_STRAFE),
+        norm(msg->velocity_enu[2], Drone::SPEED_MAX_UP)
     );
     if(world_vel.hasNaN()) world_vel.setZero();
 

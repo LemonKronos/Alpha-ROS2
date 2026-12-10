@@ -15,7 +15,7 @@ import rclpy
 from rclpy.node import Node
 
 from alpha_ai_core.interface import EnvironmentFailure
-from acrobatic_oa.environment import WorldServiceFailure, ObservationInvalidFailure
+from acrobatic_oa.environment import WorldServiceFailure, PhysicsInvalidFailure
 from acrobatic_oa.world_handling import WorldHandling
 from python_utils.utils import *
 
@@ -94,7 +94,7 @@ class SimulationRecovery:
         return True
 
     def _choose_level(self, failure: EnvironmentFailure) -> RecoveryLevel | None:
-        if isinstance(failure, ObservationInvalidFailure):
+        if isinstance(failure, PhysicsInvalidFailure):
             self.consecutive_invalid_observations += 1
             if self.consecutive_invalid_observations <= MAXIMUM_CONSECUTIVE_INVALID_OBSERVATIONS:
                 return RecoveryLevel.RESET_ONLY

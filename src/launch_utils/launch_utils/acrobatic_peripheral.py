@@ -47,15 +47,15 @@ def generate_launch_description():
             arguments=['--ros-args', '--log-level', 'error']
         ),
         Node(
-            package='gz_ground_truth',
-            executable='gz_ground_truth',
-            name='gz_ground_truth',
+            package='px4_emulator_in',
+            executable='px4_emulator_in',
+            name='px4_emulator_in',
             arguments=['--ros-args', '--log-level', 'error']
         ),
         Node(
-            package='px4_emulator',
-            executable='px4_emulator',
-            name='px4_emulator',
+            package='px4_emulator_out',
+            executable='px4_emulator_out',
+            name='px4_emulator_out',
             arguments=['--ros-args', '--log-level', 'error']
         ),
         #! Do not include this, currently acrobatic oa mean to be isolated

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(gz_ground_truth)
+project(px4_emulator_out)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -8,28 +8,29 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
-find_package(nav_msgs REQUIRED)
+find_package(actuator_msgs REQUIRED)
 find_package(px4_msgs REQUIRED)
 find_package(global_utils REQUIRED)
 
 include_directories(
-  include()
+  include
 )
 
-add_executable(gz_ground_truth
+# Sources
+add_executable(px4_emulator_out
   src/main.cpp
-  src/gz_ground_truth.cpp
+  src/px4_emulator_out.cpp
 )
 
-ament_target_dependencies(gz_ground_truth
+ament_target_dependencies(px4_emulator_out
   rclcpp
-  nav_msgs
+  actuator_msgs
   px4_msgs
   global_utils
 )
 
 install(TARGETS
-  gz_ground_truth
+  px4_emulator_out
   DESTINATION lib/${PROJECT_NAME}
 )
 

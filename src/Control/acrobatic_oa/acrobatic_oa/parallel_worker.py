@@ -15,6 +15,7 @@ import traceback
 import rclpy
 from rclpy.node import Node
 
+from alpha_ai_core.configuration import load_configuration
 from alpha_ai_core.distributed.worker_client import WorkerClient
 
 from acrobatic_oa.environment import GzEnvironment
@@ -35,7 +36,8 @@ class ParallelWorker:
         self.stop_event = threading.Event()
         self.analyzer = TimeAnalyzer(the_node)
 
-        gz_environment = GzEnvironment(the_node)
+        configuration = load_configuration(CONFIGURATION_PATH)
+        gz_environment = GzEnvironment(the_node, configuration.policy_network.initial_action)
         simulation_recovery = SimulationRecovery(the_node, gz_environment.world_handling)
         environment = RecoveringEnvironment(
             the_node, gz_environment, simulation_recovery, self.stop_event, self.analyzer
@@ -63,7 +65,7 @@ class ParallelWorker:
             if self.stop_event.is_set():
                 return
             self.the_node.get_logger().fatal(f"{RED} Parallel worker stopped:\n{traceback.format_exc()} {RESET}")
-            self.the_node.request_shutdown_after_failure()
+            self.the_node.request_shutdown_after_failure() # pyright: ignore[reportAttributeAccessIssue]
             return
 
         if not self.stop_event.is_set():

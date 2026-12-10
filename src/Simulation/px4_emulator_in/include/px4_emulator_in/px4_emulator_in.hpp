@@ -6,11 +6,12 @@
 
 #include "global_utils/system_config.hpp"
 #include "global_utils/utils.hpp"
+#include "Eigen/Geometry"
 
-class GzGroundTruthNode : public rclcpp::Node {
+class PX4EmulatorInNode : public rclcpp::Node {
 public:
-    GzGroundTruthNode();
-    ~GzGroundTruthNode();
+    PX4EmulatorInNode();
+    ~PX4EmulatorInNode();
 
 private:
     //: Subscriber 

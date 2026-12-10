@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(px4_emulator)
+project(px4_emulator_in)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -8,29 +8,28 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
-find_package(actuator_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
 find_package(px4_msgs REQUIRED)
 find_package(global_utils REQUIRED)
 
 include_directories(
-  include
+  include()
 )
 
-# Sources
-add_executable(px4_emulator
+add_executable(px4_emulator_in
   src/main.cpp
-  src/px4_emulator.cpp
+  src/px4_emulator_in.cpp
 )
 
-ament_target_dependencies(px4_emulator
+ament_target_dependencies(px4_emulator_in
   rclcpp
-  actuator_msgs
+  nav_msgs
   px4_msgs
   global_utils
 )
 
 install(TARGETS
-  px4_emulator
+  px4_emulator_in
   DESTINATION lib/${PROJECT_NAME}
 )
 

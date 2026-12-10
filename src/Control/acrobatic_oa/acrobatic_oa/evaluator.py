@@ -57,15 +57,15 @@ class Evaluator:
 
         self.stop_event = threading.Event()
 
+        # Learning side. A strict configuration error stops here, before any simulation step.
+        self.configuration = load_configuration(CONFIGURATION_PATH)
+
         # Simulation side
-        self.gz_environment = GzEnvironment(the_node)
+        self.gz_environment = GzEnvironment(the_node, self.configuration.policy_network.initial_action)
         self.simulation_recovery = SimulationRecovery(the_node, self.gz_environment.world_handling)
         self.environment = RecoveringEnvironment(
             the_node, self.gz_environment, self.simulation_recovery, self.stop_event
         )
-
-        # Learning side. A strict configuration error stops here, before any simulation step.
-        self.configuration = load_configuration(CONFIGURATION_PATH)
 
         # The checkpoint Trainer: loaded now, because its difficulty is needed for both evaluations
         self.checkpoint_evaluator = self._build_trainer("acrobatic_oa_evaluator")
@@ -110,7 +110,7 @@ class Evaluator:
             return
         except Exception:
             self.the_node.get_logger().fatal(f"{RED} Evaluator stopped:\n{traceback.format_exc()} {RESET}")
-            self.the_node.request_shutdown_after_failure()
+            self.the_node.request_shutdown_after_failure() # pyright: ignore[reportAttributeAccessIssue]
             return
         rclpy.try_shutdown()
 

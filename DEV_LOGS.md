@@ -15,4 +15,9 @@
 - Cannot implement wind handling with a `gz.transport13.Node`, it will create a new TCP and not close them after itself, for every time Gazebo reset. Have to call CLI commands.
 - Wind done.
 - The start script now support parallelism with CPU pinning.
+- Big changes:
+    - Correct the frame transform for the whole pipeline.
+    - Separate Agent observation from Ground Truth.
+    - Handle AI train with pipeline lag and stale observation after reset.
+    - Node name changes.
 
