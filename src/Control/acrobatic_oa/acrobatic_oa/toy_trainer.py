@@ -17,7 +17,7 @@ from alpha_ai_core.interface import (
     EpisodeConfiguration,
     SpawnCondition, Action, StepResult,
     TaskType,
-    Observation, SimulationInformation,
+    Observation, GroundTruth,
     EnvironmentFailure
 )
 
@@ -28,6 +28,8 @@ MAX_LINEAR_SPEED = 10.0   # m/s, total speed
 MAX_ANGULAR_SPEED = 6.0  # rad/s, total rate
 MAX_TILT_ANGLE = 1.57    # rad, angle between body z-axis and world z-axis
 MAX_WIND = 5.0
+
+HOVER_BIAS_ACTION = (0.060402685, 0.040268456, 0.060402685, 0.040268456, 0.0, 0.0, -1.0, -1.0)
 
 def random_vector(rng: np.random.Generator, max_norm: float) -> np.ndarray:
     """Random direction, magnitude uniform in [0, max_norm]. Total norm never exceeds max_norm."""
@@ -50,16 +52,16 @@ def random_spawn_attitude(rng: np.random.Generator, max_tilt: float) -> list[flo
 
 def random_spawn_condition(rng: np.random.Generator, position) -> SpawnCondition:
     return SpawnCondition(
-        position=list(position),
+        position=list(position), # pyright: ignore[reportArgumentType]
         linear_velocity=random_vector(rng, MAX_LINEAR_SPEED).tolist(),
         angular_velocity=random_vector(rng, MAX_ANGULAR_SPEED).tolist(),
-        roll_pitch_yaw=random_spawn_attitude(rng, MAX_TILT_ANGLE),
+        roll_pitch_yaw=random_spawn_attitude(rng, MAX_TILT_ANGLE), # pyright: ignore[reportArgumentType]
     )
 
 def format_step_result(step_result: StepResult) -> str:
     """Formats a StepResult dataclass into a perfectly aligned text table string."""
     obs: Observation = step_result.observation
-    info: SimulationInformation = step_result.information
+    info: GroundTruth = step_result.ground_truth
 
     # Check spatial boxes
     coarse_status = "Empty (All Zeros)" if np.all(obs.spatial_coarse == 0) else f"Occupied ({np.count_nonzero(obs.spatial_coarse)} active elements)"
@@ -107,10 +109,10 @@ class ToyTrainer:
     def __init__(self, the_node: Node):
         self.the_node = the_node
 
-        self.gz_environment = GzEnvironment(the_node)
+        self.gz_environment = GzEnvironment(the_node, HOVER_BIAS_ACTION)
         self.simulation_recovery = SimulationRecovery(the_node, self.gz_environment.world_handling)
 
-        self.step_result: StepResult = None
+        self.step_result: StepResult = None # pyright: ignore[reportAttributeAccessIssue]
         
         self.stop_event = threading.Event()
 
@@ -134,7 +136,7 @@ class ToyTrainer:
                 return
             
             self.the_node.get_logger().fatal(f"{RED} Toy trainer stopped:\n{traceback.format_exc()} {RESET}")
-            self.the_node.request_shutdown_after_failure()
+            self.the_node.request_shutdown_after_failure() # pyright: ignore[reportAttributeAccessIssue]
 
 
     def _run_episodes(self):
@@ -161,7 +163,7 @@ class ToyTrainer:
             task=TaskType.HOVER,
             seed=9,
             spawn=spawn,
-            wind=random_vector(rng, MAX_WIND),
+            wind=random_vector(rng, MAX_WIND), # pyright: ignore[reportArgumentType]
             condition_index=0,
             repeat_index=0,
             episode_index=0
@@ -189,7 +191,7 @@ class ToyTrainer:
 
             counter += 0.1 * flip
             # dummy_actions = np.array([counter, counter, counter, counter, counter, counter, -counter, -counter])
-            dummy_actions = np.array([0.060402685, 0.040268456, 0.060402685, 0.040268456, 0.0, 0.0, -1.0, -1.0]) # Hover bias
+            dummy_actions = np.array(HOVER_BIAS_ACTION)
 
             self.step_result = self.gz_environment.step(Action(values=dummy_actions))
             self.the_node.get_logger().info(format_step_result(self.step_result))

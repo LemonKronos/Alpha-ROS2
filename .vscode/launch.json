@@ -15,7 +15,7 @@
             "cwd": "${workspaceFolder}",
             "MIMode": "gdb",
             "stopAtEntry": false,
-            "preLaunchTask": "Build ROS2 single Node Only"
+            "preLaunchTask": "Build ROS2 targeted Node(s)"
         },
         {
             "name": "Debug ROS2 Container",

@@ -28,10 +28,10 @@ class AcrobaticOANode(Node):
         super().__init__('acrobatic_oa')
 
         #: Set up to use simulation clock
-        Global.setup_for_simulation(self)
+        Global.setup_for_simulation(self) # pyright: ignore[reportArgumentType]
 
         #: Load ROS2 params
-        self.declare_parameter('acrobatic_training', False)
+        self.declare_parameter('acrobatic_training', True)
         self.training = self.get_parameter('acrobatic_training').get_parameter_value().bool_value
 
         #: Publishers
@@ -48,7 +48,7 @@ class AcrobaticOANode(Node):
             self.get_logger().warn(f"{RED} Acrobatic training mode, remember to turn of PX4 {RESET}")
             self.trainer = None
 
-            self.declare_parameter('training_mode', "real_training")
+            self.declare_parameter('training_mode', "test_environment")
             self.training_mode = self.get_parameter('training_mode').get_parameter_value().string_value
             match self.training_mode:
                 case "test_environment":
@@ -64,8 +64,12 @@ class AcrobaticOANode(Node):
                     self.trainer = ParallelWorker(self)
                     self.get_logger().warn(f"{GREEN} ParallelWorker, serving a learner... {RESET}")
 
-            self.training_thread = threading.Thread(target=self.trainer.training_loop, daemon=True)
-            self.training_thread.start()
+            if self.trainer is not None:
+                self.training_thread = threading.Thread(target=self.trainer.training_loop, daemon=True)
+                self.training_thread.start()
+            else:
+                self.get_logger().error(f"{RED} Unknown training mode {RESET}")
+                return
 
         else: #_Branch for running 
             self.get_logger().info(f"{BLUE} Acrobatic inference mode {RESET}")
@@ -162,7 +166,7 @@ def main(args=None):
             if node.training_thread.is_alive():
                 node.get_logger().error(f"{RED} Trainer thread unable to join after timeout {RESET}")
             elif getattr(node.trainer, "analyzer", None) is not None:
-                node.trainer.analyzer.print_summary()
+                node.trainer.analyzer.print_summary() # pyright: ignore[reportAttributeAccessIssue]
 
         node.destroy_node()
         rclpy.try_shutdown()

@@ -1,15 +1,15 @@
-#include "gz_ground_truth/gz_ground_truth.hpp"
+#include "px4_emulator_in/px4_emulator_in.hpp"
 
 using std::placeholders::_1;
 
-GzGroundTruthNode::GzGroundTruthNode() : rclcpp::Node("gz_ground_truth") {
+PX4EmulatorInNode::PX4EmulatorInNode() : rclcpp::Node("px4_emulator_in") {
     Global::setup_for_simulation(this);
 
     //: Create subscriber 
     this->SUB_gz_odometry = this->create_subscription<nav_msgs::msg::Odometry>(
         Topic::DRONE_ODOMETRY,
         rclcpp::SystemDefaultsQoS(),
-        std::bind(&GzGroundTruthNode::GzOdometryCallback, this, _1)
+        std::bind(&PX4EmulatorInNode::GzOdometryCallback, this, _1)
     );
 
     //: Create publisher 
@@ -21,7 +21,7 @@ GzGroundTruthNode::GzGroundTruthNode() : rclcpp::Node("gz_ground_truth") {
     //: Create timer 
     this->TIME_publish_px_odo = this->create_timer(
         std::chrono::nanoseconds(Clock::LOOP_CYCLE_FAST_NANOSEC),
-        std::bind(&GzGroundTruthNode::PublishOdometryCallback, this)
+        std::bind(&PX4EmulatorInNode::PublishOdometryCallback, this)
     );
 
     //: Init Data 
@@ -29,16 +29,17 @@ GzGroundTruthNode::GzGroundTruthNode() : rclcpp::Node("gz_ground_truth") {
     this->missed_gz_odometry = 0;
 }
 
-GzGroundTruthNode::~GzGroundTruthNode() {
+PX4EmulatorInNode::~PX4EmulatorInNode() {
 
 }
 
-void GzGroundTruthNode::GzOdometryCallback(const nav_msgs::msg::Odometry::SharedPtr msg) {
+void PX4EmulatorInNode::GzOdometryCallback(const nav_msgs::msg::Odometry::SharedPtr msg) {
     this->last_gz_odometry = msg;
     this->missed_gz_odometry = 0;
 }
 
-void GzGroundTruthNode::PublishOdometryCallback() {
+// TODO add noise to this 
+void PX4EmulatorInNode::PublishOdometryCallback() {
     // Handle null and time out 
     if(missed_gz_odometry <= Threshold::ALLOW_MISSED_FAST_TOPIC) missed_gz_odometry++;
     else last_gz_odometry = nullptr;
@@ -47,7 +48,9 @@ void GzGroundTruthNode::PublishOdometryCallback() {
     // Publish msg
     auto msg = px4_msgs::msg::VehicleOdometry();
 
+    //: Position 
     msg.pose_frame = px4_msgs::msg::VehicleOdometry::POSE_FRAME_NED;
+    
     std::array<float, 3> gz_position({
         static_cast<float>(last_gz_odometry->pose.pose.position.x),
         static_cast<float>(last_gz_odometry->pose.pose.position.y),
@@ -55,22 +58,27 @@ void GzGroundTruthNode::PublishOdometryCallback() {
     });
     msg.position = frame_utils::frameENUtoNED(gz_position);
 
-    std::array<float, 4> gz_quad({
+    //: Quaternion 
+    Eigen::Quaternionf gz_quad_enu(
         static_cast<float>(last_gz_odometry->pose.pose.orientation.w),
         static_cast<float>(last_gz_odometry->pose.pose.orientation.x),
         static_cast<float>(last_gz_odometry->pose.pose.orientation.y),
         static_cast<float>(last_gz_odometry->pose.pose.orientation.z)
-    });
-    msg.q = frame_utils::quaternionENUtoNED(gz_quad);
+    );
+    msg.q = frame_utils::quaternionToArray(frame_utils::quaternionENUtoNED(gz_quad_enu)) ;
 
+    //: Velocity 
     msg.velocity_frame = px4_msgs::msg::VehicleOdometry::VELOCITY_FRAME_NED;
-    std::array<float, 3> gz_linear_v({
-        static_cast<float>(last_gz_odometry->twist.twist.linear.x),
-        static_cast<float>(last_gz_odometry->twist.twist.linear.y),
-        static_cast<float>(last_gz_odometry->twist.twist.linear.z)
-    });
-    msg.velocity = frame_utils::frameENUtoNED(gz_linear_v);
+    msg.velocity = frame_utils::frameENUtoNED(
+        frame_utils::frameFLUtoENU(
+            static_cast<float>(last_gz_odometry->twist.twist.linear.x),
+            static_cast<float>(last_gz_odometry->twist.twist.linear.y),
+            static_cast<float>(last_gz_odometry->twist.twist.linear.z),
+            gz_quad_enu
+        )
+    );
 
+    //: Sweep 
     std::array<float, 3> gz_angular_v({
         static_cast<float>(last_gz_odometry->twist.twist.angular.x),
         static_cast<float>(last_gz_odometry->twist.twist.angular.y),

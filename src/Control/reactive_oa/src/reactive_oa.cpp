@@ -142,15 +142,11 @@ void spatial_container::ReactiveOANode::computeMovementVector() {
         return std::clamp(speed / max_speed, -1.0f, 1.0f);
     };
 
-    Eigen::Vector3f world_vel(
-        norm(last_perception->velocity[0], Drone::SPEED_MAX_FORWARD),
-        norm(last_perception->velocity[1], Drone::SPEED_MAX_STRAFE),
-        norm(last_perception->velocity[2], Drone::SPEED_MAX_UP)
+    movement_vec = Eigen::Vector3f(
+        norm(last_perception->velocity_flu[0], Drone::SPEED_MAX_FORWARD),
+        norm(last_perception->velocity_flu[1], Drone::SPEED_MAX_STRAFE),
+        norm(last_perception->velocity_flu[2], Drone::SPEED_MAX_UP)
     );
-    if(world_vel.hasNaN()) world_vel.setZero();
-
-    Eigen::Quaternionf q = frame_utils::arrayToQuaternion(last_perception->q);
-    movement_vec = q.inverse() * world_vel; 
 }
 
 void spatial_container::ReactiveOANode::extractAndPublishSpatialBoxes(
@@ -167,8 +163,13 @@ void spatial_container::ReactiveOANode::extractAndPublishSpatialBoxes(
     obs_msg.header.stamp = this->now();
     obs_msg.header.frame_id = this->base_link.get();
 
-    Eigen::Vector3f drone_pos(cached_perception->position[0], cached_perception->position[1], cached_perception->position[2]);
-    Eigen::Quaternionf drone_quat = frame_utils::arrayToQuaternion(cached_perception->q);
+    Eigen::Vector3f drone_pos(
+        cached_perception->position_enu[0],
+        cached_perception->position_enu[1],
+        cached_perception->position_enu[2]
+    );
+
+    Eigen::Quaternionf drone_quat = frame_utils::arrayToQuaternion(cached_perception->quaternion_wxyz);
     Eigen::Matrix3f body_rot = drone_quat.toRotationMatrix();
 
     // Coarse Box Physical Parameters
@@ -285,8 +286,13 @@ void spatial_container::ReactiveOANode::computeMultiSphereGradient(
 
     const float dt = Clock::LOOP_CYCLE;
 
-    const Eigen::Vector3f drone_pos(cached_perception->position[0], cached_perception->position[1], cached_perception->position[2]);
-    const Eigen::Quaternionf drone_quat = frame_utils::arrayToQuaternion(cached_perception->q);
+    const Eigen::Vector3f drone_pos(
+        cached_perception->position_enu[0],
+        cached_perception->position_enu[1],
+        cached_perception->position_enu[2]
+    );
+
+    const Eigen::Quaternionf drone_quat = frame_utils::arrayToQuaternion(cached_perception->quaternion_wxyz);
     const Eigen::Quaternionf drone_q_inv = drone_quat.inverse();
 
     // Body-frame speeds in m/s (the governor needs real units; vectors elsewhere stay normalized)

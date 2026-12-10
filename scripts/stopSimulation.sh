@@ -15,7 +15,7 @@ stop_one_instance() {
 
   #_ 0. ROS launches (SIGINT, like Ctrl-C), then whatever nodes they left behind
   instance_signal -INT -f "$LAUNCH_FILE_PATTERN"
-  for ((second = 0; second < 15; second++)); do
+  for ((second = 0; second < 5; second++)); do
     instance_has -f "$LAUNCH_FILE_PATTERN" || break
     sleep 1
   done
@@ -48,7 +48,7 @@ stop_one_instance() {
   #_ 3. Gazebo processes
   instance_signal -INT -f "$GAZEBO_SERVER_PATTERN"
   instance_signal -KILL -f "$GAZEBO_CLIENT_PATTERN"
-  for ((second = 0; second < 10; second++)); do
+  for ((second = 0; second < 5; second++)); do
     instance_has -f "$GAZEBO_SERVER_PATTERN" || break
     sleep 1
   done
@@ -89,6 +89,7 @@ done
 if [[ "$stopped_count" -eq 0 ]]; then
   if [[ "$stop_everything" == true ]]; then
     echo "[STOP SIM] No simulation instance started by the scripts is running."
+    notify-send -e -t 2000 "[STOP SIM]" "No simulation instance started by the scripts is running" -i /home/mr_lemon/Pictures/icons/alpha.png
   fi
   exit 0
 fi
@@ -105,3 +106,4 @@ if [[ "$stop_everything" == true ]]; then
 fi
 
 echo "[STOP SIM] Cleanup completed safely!"
+notify-send -e -t 2000 "[STOP SIM]" "Cleanup completed safely" -i /home/mr_lemon/Pictures/icons/alpha.png

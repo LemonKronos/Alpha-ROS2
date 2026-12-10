@@ -17,13 +17,13 @@ from rclpy.node import Node
 
 from ros_gz_interfaces.msg import (
     WorldStatistics,
-    EntityWrench
+    EntityWrench,
 )
 from ros_gz_interfaces.srv import (
     ControlWorld,
     DeleteEntity,
     SetEntityPose,
-    SpawnEntity
+    SpawnEntity,
 )
 from geometry_msgs.msg import (
     Point,
@@ -91,7 +91,7 @@ class WorldHandling:
         self.drone_id = Name.Dynamic.DRONE_ID().get()
         self.drone_sdf_path = Path.Dynamic.DRONE_MODEL_SDF().get()
 
-        self.lastest_stats: WorldStatistics = None
+        self.lastest_stats: WorldStatistics = None # pyright: ignore[reportAttributeAccessIssue]
 
         # Used to wait for a fresh WorldStatistics message (e.g. to confirm a reset was applied)
         self._stats_cond = threading.Condition()
@@ -105,7 +105,7 @@ class WorldHandling:
             self._stats_count += 1
             self._stats_cond.notify_all()
 
-    def _blocking_service_call(self, client, req, desc: str, timeout: float = None):
+    def _blocking_service_call(self, client, req, desc: str, timeout: float = None): # pyright: ignore[reportArgumentType]
         """
         Blocking service call. Sends the request, then blocks the calling thread until the
         response arrives or the timeout expires.
@@ -152,7 +152,7 @@ class WorldHandling:
             logger.warn(f"{desc}: service replied success=False")
         return res
 
-    def _wait_reset_applied(self, timeout: float = None, sim_time_eps: float = 0.01) -> bool:
+    def _wait_reset_applied(self, timeout: float = None, sim_time_eps: float = 0.01) -> bool: # pyright: ignore[reportArgumentType]
         """
         Block until a WorldStatistics message shows sim time back at ~0, i.e. the queued
         reset has actually been executed by Gazebo. Wall-clock timeout.
@@ -255,7 +255,7 @@ class WorldHandling:
         """Remove the drone model. Returns False (with a warning) if there was nothing to delete."""
         delete_request = DeleteEntity.Request()
         delete_request.entity.name = self.drone_id
-        delete_request.entity.type = delete_request.entity.MODEL
+        delete_request.entity.type = delete_request.entity.MODEL # pyright: ignore[reportAttributeAccessIssue]
 
         response = self._blocking_service_call(self.SRV_delete, delete_request, "delete drone")
         delete_succeeded = bool(response and response.success)
@@ -266,7 +266,7 @@ class WorldHandling:
     def teleport_drone(self, x: float, y: float, z: float, qw: float, qx: float, qy: float, qz: float) -> bool:
         req_pose = SetEntityPose.Request()
         req_pose.entity.name = self.drone_id
-        req_pose.entity.type = req_pose.entity.MODEL
+        req_pose.entity.type = req_pose.entity.MODEL # pyright: ignore[reportAttributeAccessIssue]
         
         pose = Pose()
         pose.position = Point(x=x, y=y, z=z)
@@ -298,7 +298,7 @@ class WorldHandling:
         msg.wrench.torque.z = torque_z
 
         msg.entity.name = self.drone_id
-        msg.entity.type = msg.entity.MODEL
+        msg.entity.type = msg.entity.MODEL # pyright: ignore[reportAttributeAccessIssue]
 
         msg.header.stamp = self.the_node.get_clock().now().to_msg()
 
@@ -335,7 +335,7 @@ class WorldHandling:
         for entity_name in self.spawned_entities:
             req = DeleteEntity.Request()
             req.entity.name = entity_name
-            req.entity.type = req.entity.MODEL
+            req.entity.type = req.entity.MODEL # pyright: ignore[reportAttributeAccessIssue]
             self._blocking_service_call(self.SRV_delete, req, f"delete {entity_name}")
         self.spawned_entities.clear()
 

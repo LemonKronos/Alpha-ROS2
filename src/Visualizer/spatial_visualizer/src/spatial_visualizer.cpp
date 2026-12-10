@@ -39,10 +39,24 @@ spatial_container::SpatialVisualizerNode::~SpatialVisualizerNode() {}
 void spatial_container::SpatialVisualizerNode::FusePerceptionCallback(alpha_msgs::msg::FusePerception::SharedPtr msg) {
     perception_alive_counter = Threshold::ALLOW_MISSED_TOPIC;
 
-    if(std::isnan(msg->position[0]) || std::isnan(msg->position[1]) || std::isnan(msg->position[2])) return;
-    if(std::isnan(msg->q[0]) || std::isnan(msg->q[1]) || std::isnan(msg->q[2]) || std::isnan(msg->q[3])) return;
-    current_position = voxblox::Point(msg->position[0], msg->position[1], msg->position[2]);
-    voxblox::Rotation current_rotation = voxblox::Rotation(msg->q[0], msg->q[1], msg->q[2], msg->q[3]);
+    if(std::isnan(msg->position_enu[0]) || 
+        std::isnan(msg->position_enu[1]) || 
+        std::isnan(msg->position_enu[2])
+    ) return;
+    
+    if(std::isnan(msg->quaternion_wxyz[0]) || 
+        std::isnan(msg->quaternion_wxyz[1]) || 
+        std::isnan(msg->quaternion_wxyz[2]) || 
+        std::isnan(msg->quaternion_wxyz[3])
+    ) return;
+
+    current_position = voxblox::Point(msg->position_enu[0], msg->position_enu[1], msg->position_enu[2]);
+    voxblox::Rotation current_rotation = voxblox::Rotation(
+        msg->quaternion_wxyz[0],
+        msg->quaternion_wxyz[1],
+        msg->quaternion_wxyz[2],
+        msg->quaternion_wxyz[3]
+    );
 
     frame_transform = voxblox::Transformation(current_rotation, current_position); // Body -> World
     frame_transform = frame_transform.inverse(); // World -> Body

@@ -25,28 +25,21 @@ FusePerceptionNode::FusePerceptionNode() : rclcpp::Node("fuse_perception") {
         std::chrono::nanoseconds(Clock::LOOP_CYCLE_FAST_NANOSEC),
         std::bind(&FusePerceptionNode::PublishCallback, this)
     );
-
-    //: Init data 
-    lost_odometry = true;
-    missed_odometry = Threshold::ALLOW_MISSED_FAST_TOPIC;
-    last_hazard_distance = Drone::HAZARD_DISTANCE;
 }
 
 FusePerceptionNode::~FusePerceptionNode() {}
 
 void FusePerceptionNode::doFrameTransform(alpha_msgs::msg::FusePerception msg) {
     geometry_msgs::msg::TransformStamped tf;
-    tf.header.stamp.sec = last_odo->timestamp / 1'000'000ull;
-    tf.header.stamp.nanosec = (last_odo->timestamp % 1'000'000ull) * 1'000ull;
-    tf.header.frame_id = "world";
+    tf.header = msg.header;
     tf.child_frame_id = base_link.get();
-    tf.transform.translation.x = msg.position[0];
-    tf.transform.translation.y = msg.position[1];
-    tf.transform.translation.z = msg.position[2];
-    tf.transform.rotation.w = msg.q[0];
-    tf.transform.rotation.x = msg.q[1];
-    tf.transform.rotation.y = msg.q[2];
-    tf.transform.rotation.z = msg.q[3];
+    tf.transform.translation.x = msg.position_enu[0];
+    tf.transform.translation.y = msg.position_enu[1];
+    tf.transform.translation.z = msg.position_enu[2];
+    tf.transform.rotation.w = msg.quaternion_wxyz[0];
+    tf.transform.rotation.x = msg.quaternion_wxyz[1];
+    tf.transform.rotation.y = msg.quaternion_wxyz[2];
+    tf.transform.rotation.z = msg.quaternion_wxyz[3];
     broadcaster_TF->sendTransform(tf);
 }
 
@@ -54,41 +47,71 @@ void FusePerceptionNode::PublishCallback() {
     auto msg = alpha_msgs::msg::FusePerception();
     
     // Odometry - stream
-    if(missed_odometry < Threshold::ALLOW_MISSED_FAST_TOPIC) missed_odometry++;
-    if(missed_odometry >= Threshold::ALLOW_MISSED_FAST_TOPIC) {
-        if(lost_odometry == false) RCLCPP_WARN(this->get_logger(), YELLOW "Lost Odometry" RESET);
-        lost_odometry = true;
-        last_odo = nullptr;
-    }else {
-        if(lost_odometry == true) RCLCPP_WARN(this->get_logger(), GREEN "Received Odometry" RESET);
-        lost_odometry = false;
-    }
+    odometry_status.missed();
+    if(odometry_status.is_lost()) {
+        if(last_odometry != nullptr) RCLCPP_WARN(this->get_logger(), YELLOW "Lost Odometry" RESET);
+        last_odometry = nullptr;
+    } else if(last_odometry == nullptr) RCLCPP_WARN(this->get_logger(), GREEN "Received Odometry" RESET);
 
-    if(!lost_odometry) {
-        msg.frame = last_odo->pose_frame; // auto parse from PX4 to ROS2 frame
-        msg.position = frame_utils::frameNEDtoENU(last_odo->position);
-        msg.q = frame_utils::quaternionToArray(frame_utils::quaternionNEDtoENU(frame_utils::arrayToQuaternion(last_odo->q)));
-        msg.velocity = frame_utils::frameNEDtoENU(last_odo->velocity);
-        msg.angular_velocity = frame_utils::frameFRDtoFLU(last_odo->angular_velocity);
+    if(odometry_status.is_lost()) {
+        msg.position_enu.fill(NO_DATA_f);
+        msg.quaternion_wxyz.fill(NO_DATA_f);
+        msg.velocity_enu.fill(NO_DATA_f);
+        msg.velocity_flu.fill(NO_DATA_f);
+        msg.sweep_enu.fill(NO_DATA_f);
+        msg.sweep_flu.fill(NO_DATA_f);
+        msg.header.stamp = this->get_clock()->now();
+    } else {
+        if (last_odometry->pose_frame != px4_msgs::msg::VehicleOdometry::POSE_FRAME_NED ||
+            last_odometry->velocity_frame != px4_msgs::msg::VehicleOdometry::VELOCITY_FRAME_NED
+        ) {
+            RCLCPP_ERROR(this->get_logger(), RED "Input odometry frame is not NED" RESET);
+            throw std::runtime_error("Input odometry frame is not NED");
+        };
 
-        doFrameTransform(msg);
-    }
-    else {
-        msg.frame = 0;
-        msg.position.fill(NO_DATA_f);
-        msg.q.fill(NO_DATA_f);
-        msg.velocity.fill(NO_DATA_f);
-        msg.angular_velocity.fill(NO_DATA_f);
+        msg.position_enu = frame_utils::frameNEDtoENU(last_odometry->position);
+
+        Eigen::Quaternionf quat_enu = frame_utils::quaternionNEDtoENU(frame_utils::arrayToQuaternion(last_odometry->q));
+        msg.quaternion_wxyz = frame_utils::quaternionToArray(quat_enu);
+
+        msg.velocity_enu = frame_utils::frameNEDtoENU(last_odometry->velocity);
+
+        msg.velocity_flu = frame_utils::frameENUtoFLU(
+            msg.velocity_enu[0],
+            msg.velocity_enu[1],
+            msg.velocity_enu[2],
+            quat_enu
+        );
+        
+        msg.sweep_flu = frame_utils::frameFRDtoFLU(last_odometry->angular_velocity);
+
+        msg.sweep_enu = frame_utils::frameFLUtoENU(
+            msg.sweep_flu[0],
+            msg.sweep_flu[1],
+            msg.sweep_flu[2],
+            quat_enu
+        );
+
+        msg.header.stamp.sec = last_odometry->timestamp / 1'000'000ull;
+        msg.header.stamp.nanosec = (last_odometry->timestamp % 1'000'000ull) * 1'000ull;
+        msg.header.frame_id = "world";    
     }
     
     // Publish msg
-    msg.header.stamp = this->get_clock()->now();
     fuse_PUB->publish(msg);
-    RCLCPP_INFO(this->get_logger(), GREEN "Published" RESET);
+    
+    if(!odometry_status.is_lost()) doFrameTransform(msg);
+
+    RCLCPP_INFO(
+        this->get_logger(),
+        GREEN "Published odo t = %d, at t = %ld" RESET,
+        msg.header.stamp.nanosec, 
+        static_cast<long>(this->get_clock()->now().nanoseconds()) % 1'000'000'000ull
+    );
 }
 
 void FusePerceptionNode::OdoCallback(const px4_msgs::msg::VehicleOdometry::SharedPtr msg) {
-    last_odo = msg;
-    missed_odometry = 0;
+    last_odometry = msg;
+    odometry_status.reset();
 }
 
